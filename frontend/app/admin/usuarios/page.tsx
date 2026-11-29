@@ -38,10 +38,20 @@ export default function UsuariosAdmin() {
       }
       campos={[
         { chave: "nome", rotulo: "Nome", obrigatorio: true },
-        { chave: "email", rotulo: "E-mail", obrigatorio: true },
+        { chave: "email", rotulo: "E-mail", tipo: "email", obrigatorio: true },
         { chave: "tipo", rotulo: "Perfil", tipo: "select", obrigatorio: true, opcoes: OPCOES },
-        { chave: "senha", rotulo: "Senha", tipo: "password", dica: "Ao editar, deixe vazio para manter a senha atual." },
+        {
+          chave: "senha",
+          rotulo: "Senha",
+          tipo: "password",
+          obrigatorioAoCriar: true,
+          dica: "Mínimo de 6 caracteres. Ao editar, deixe vazio para manter a senha atual.",
+        },
       ]}
+      validar={(f) => {
+        const senha = String(f.senha ?? "");
+        return senha && senha.length < 6 ? "A senha precisa ter pelo menos 6 caracteres." : null;
+      }}
       colunas={[
         { rotulo: "Nome", valor: (u) => u.nome },
         { rotulo: "E-mail", valor: (u) => u.email },

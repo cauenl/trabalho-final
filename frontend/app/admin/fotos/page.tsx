@@ -7,7 +7,7 @@ import Confirmacao from "@/components/ui/Confirmacao";
 import Estado from "@/components/ui/Estado";
 import { useDados } from "@/hooks/useDados";
 import { ApiError } from "@/lib/api";
-import { definirCapa, enviarFoto, excluirFoto, fotosDoImovel } from "@/services/fotos";
+import { atualizarFoto, definirCapa, enviarFoto, excluirFoto, fotosDoImovel } from "@/services/fotos";
 import { crud } from "@/services/crud";
 import { urlFoto } from "@/services/imoveis";
 import type { Foto, Imovel } from "@/types/imovel";
@@ -19,6 +19,7 @@ export default function FotosAdmin() {
   const imoveis = useDados(imoveisApi.listar);
   const fotos = useDados(() => (imovelId ? fotosDoImovel(Number(imovelId)) : Promise.resolve([] as Foto[])), imovelId);
   const [excluindo, setExcluindo] = useState<Foto | null>(null);
+  const [edicao, setEdicao] = useState<{ id: number; ordem: string; arquivo?: File; erro?: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<MensagemTela | null>(null);
 
@@ -39,6 +40,22 @@ export default function FotosAdmin() {
     const arquivo = e.target.files?.[0];
     e.target.value = "";
     if (arquivo && imovelId) await executar(() => enviarFoto(Number(imovelId), arquivo), "Foto enviada.");
+  }
+
+  async function salvarEdicao() {
+    if (!edicao) return;
+    const ordem = Number(edicao.ordem.trim());
+    if (!edicao.ordem.trim() || !Number.isInteger(ordem) || ordem < 1) {
+      setEdicao({ ...edicao, erro: "A ordem precisa ser um número inteiro a partir de 1." });
+      return;
+    }
+    if (edicao.arquivo && !edicao.arquivo.type.startsWith("image/")) {
+      setEdicao({ ...edicao, erro: "O arquivo precisa ser uma imagem." });
+      return;
+    }
+    const { id, arquivo } = edicao;
+    await executar(() => atualizarFoto(id, { ordem, arquivo }), "Foto alterada.");
+    setEdicao(null);
   }
 
   return (
@@ -72,13 +89,53 @@ export default function FotosAdmin() {
               {fotos.dados?.map((f) => (
                 <li key={f.id} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={urlFoto(f.id)} alt={f.nomeArquivo ?? "Foto"} className="h-36 w-full object-cover" />
+                  <img src={`${urlFoto(f.id)}?v=${encodeURIComponent(f.nomeArquivo ?? "")}`} alt={f.nomeArquivo ?? "Foto"} className="h-36 w-full object-cover" />
                   <div className="space-y-1 p-2 text-sm">
                     {f.capa ? (
                       <p className="font-medium text-green-700">★ Capa</p>
                     ) : (
                       <button disabled={ocupado} onClick={() => executar(() => definirCapa(f.id), "Capa definida.")} className="text-blue-800 hover:underline">
                         Definir como capa
+                      </button>
+                    )}
+                    <p className="text-gray-500">Ordem: {f.ordem ?? "-"}</p>
+                    {edicao?.id === f.id ? (
+                      <div className="space-y-2 rounded border border-gray-200 p-2">
+                        {edicao.erro && (
+                          <p role="alert" className="text-xs text-red-700">
+                            {edicao.erro}
+                          </p>
+                        )}
+                        <label className="block">
+                          Ordem
+                          <input
+                            value={edicao.ordem}
+                            onChange={(e) => setEdicao({ ...edicao, ordem: e.target.value, erro: undefined })}
+                            inputMode="numeric"
+                            className="mt-1 block w-full rounded border border-gray-300 p-1"
+                          />
+                        </label>
+                        <label className="block">
+                          Trocar imagem (opcional)
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => setEdicao({ ...edicao, arquivo: e.target.files?.[0], erro: undefined })}
+                            className="mt-1 block w-full text-xs"
+                          />
+                        </label>
+                        <div className="flex gap-3">
+                          <button disabled={ocupado} onClick={salvarEdicao} className="font-medium text-blue-800 hover:underline">
+                            Salvar
+                          </button>
+                          <button onClick={() => setEdicao(null)} className="text-gray-600 hover:underline">
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button onClick={() => setEdicao({ id: f.id, ordem: String(f.ordem ?? 1) })} className="block text-blue-800 hover:underline">
+                        Editar
                       </button>
                     )}
                     <button onClick={() => setExcluindo(f)} className="block text-red-700 hover:underline">

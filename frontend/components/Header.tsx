@@ -41,7 +41,7 @@ export default function Header() {
             <Link href={areaInicial(sessao.tipo)} className="font-medium text-blue-800 hover:underline">
               {ROTULO_AREA[sessao.tipo]}
             </Link>
-            <span className="text-gray-500">
+            <span className="min-w-0 break-all text-gray-500">
               {sessao.email}{" "}
               <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">
                 {ROTULO_PERFIL[sessao.tipo]}

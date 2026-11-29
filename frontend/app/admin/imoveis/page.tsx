@@ -12,7 +12,8 @@ import type { Imovel, TipoImovel } from "@/types/imovel";
 const api = crud<Imovel>("/imoveis");
 const tiposApi = crud<TipoImovel>("/tipos-imoveis");
 
-const num = (v: string | boolean | undefined) => (v === undefined || v === "" ? null : Number(v));
+const num = (v: string | boolean | undefined) =>
+  v === undefined || String(v).trim() === "" ? null : Number(String(v).trim().replace(",", "."));
 const txt = (v: string | boolean | undefined) => (v === undefined || v === "" ? null : String(v));
 
 export default function ImoveisAdmin() {
@@ -51,9 +52,9 @@ export default function ImoveisAdmin() {
             tipo: "select",
             opcoes: ["Disponível", "Reservado", "Alugado", "Vendido"].map((s) => ({ valor: s, rotulo: s })),
           },
-          { chave: "dormitorios", rotulo: "Dormitórios", tipo: "number" },
-          { chave: "banheiros", rotulo: "Banheiros", tipo: "number" },
-          { chave: "garagem", rotulo: "Vagas de garagem", tipo: "number" },
+          { chave: "dormitorios", rotulo: "Dormitórios", tipo: "number", inteiro: true },
+          { chave: "banheiros", rotulo: "Banheiros", tipo: "number", inteiro: true },
+          { chave: "garagem", rotulo: "Vagas de garagem", tipo: "number", inteiro: true },
           { chave: "areaTotal", rotulo: "Área total (m²)", tipo: "number" },
           { chave: "areaConstruida", rotulo: "Área construída (m²)", tipo: "number" },
           { chave: "endereco", rotulo: "Endereço" },
@@ -71,6 +72,14 @@ export default function ImoveisAdmin() {
           { rotulo: "Aluguel", valor: (i) => formatarMoeda(i.precoAluguel) },
           { rotulo: "Situação", valor: (i) => (i.status ? <StatusBadge status={i.status} /> : null) },
         ]}
+        validar={(f) => {
+          const venda = num(f.precoVenda);
+          const aluguel = num(f.precoAluguel);
+          if (venda === null && aluguel === null) return "Informe o preço de venda, o de aluguel ou os dois.";
+          if (venda === 0 || aluguel === 0) return "O preço precisa ser maior que zero.";
+          if (String(f.cep ?? "").trim() && !/^\d{5}-?\d{3}$/.test(String(f.cep).trim())) return "Informe o CEP no formato 00000-000.";
+          return null;
+        }}
         listar={api.listar}
         criar={(f) => api.criar(paraCorpo(f))}
         atualizar={(id, f) => api.atualizar(id, paraCorpo(f))}

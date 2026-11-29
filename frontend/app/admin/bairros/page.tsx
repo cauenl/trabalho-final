@@ -23,6 +23,13 @@ export default function BairrosAdmin() {
         { rotulo: "UF", valor: (b) => b.estado },
         { rotulo: "CEP inicial", valor: (b) => b.cepInicial },
       ]}
+      validar={(f) => {
+        const uf = String(f.estado ?? "").trim();
+        const cep = String(f.cepInicial ?? "").trim();
+        if (uf && !/^[A-Za-z]{2}$/.test(uf)) return "O estado deve ter 2 letras (ex.: RS).";
+        if (cep && !/^\d{5}(-?\d{3})?$/.test(cep)) return "Informe o CEP inicial com 5 ou 8 números.";
+        return null;
+      }}
       listar={api.listar}
       criar={api.criar}
       atualizar={api.atualizar}

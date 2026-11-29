@@ -10,7 +10,7 @@ Aluno: Cauê Nunes de Lima &nbsp;·&nbsp; Tecnologia sorteada: **React + Next**
 ```
 trabalho-final/
 ├── backend/            API REST em Spring Boot (JWT, imóveis, bairros, tipos, fotos, usuários)
-│   └── database/       scripts SQL: schema.sql e dados-exemplo.sql
+│   └── database/       schema.sql, dados-exemplo.sql e imagens de exemplo
 ├── frontend/           Front-end em React + Next.js (App Router, TypeScript, Tailwind)
 └── README.md           este arquivo
 ```
@@ -30,8 +30,11 @@ backend na primeira execução. Para criar ou recriar manualmente, na raiz do re
 
 ```bash
 mysql -u root < backend/database/schema.sql
-mysql -u root restaurante < backend/database/dados-exemplo.sql
+mysql -u root --default-character-set=utf8mb4 restaurante < backend/database/dados-exemplo.sql
 ```
+
+Os dados de exemplo trazem 24 imóveis com fotos: copie o conteúdo de `backend/database/uploads-exemplo/` para a
+pasta de uploads (`backend/uploads`, ou a definida em `app.upload-dir`).
 
 Detalhes e diagrama de relacionamento em [`backend/database/README.md`](backend/database/README.md).
 
@@ -158,6 +161,11 @@ Telas: `/cliente` (resumo, ofertas, favoritos, contratos com assinatura), `/corr
 `/admin` (painel com gráficos, CRUD de imóveis, fotos, bairros, tipos e usuários, ofertas e contratos).
 Todas as telas têm estados de carregando, erro (com "tentar de novo") e vazio, e confirmação antes de
 excluir, cancelar, recusar, aprovar ou assinar.
+
+- **Fotos:** enviar, listar, editar (ordem e troca da imagem), definir capa e excluir.
+- **Validação antes de enviar:** campos obrigatórios, formato de e-mail e CEP, números (não negativos, inteiros
+  onde faz sentido), ao menos um preço no imóvel e senha com 6 caracteres ou mais.
+- **Responsividade:** telas conferidas na largura de celular (375 px); as tabelas rolam dentro do próprio quadro.
 
 ## Andamento
 

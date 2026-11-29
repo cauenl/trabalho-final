@@ -13,9 +13,12 @@ import { ApiError } from "@/lib/api";
 export interface Campo {
   chave: string;
   rotulo: string;
-  tipo?: "text" | "number" | "textarea" | "select" | "checkbox" | "password";
+  tipo?: "text" | "number" | "textarea" | "select" | "checkbox" | "password" | "email";
   opcoes?: { valor: string; rotulo: string }[];
   obrigatorio?: boolean;
+  obrigatorioAoCriar?: boolean; // exigido só no cadastro novo (ex.: senha)
+  min?: number; // para campos numéricos (padrão 0)
+  inteiro?: boolean; // número sem casas decimais
   dica?: string;
 }
 
@@ -39,8 +42,28 @@ interface Props<T extends { id: number }> {
   descricaoItem: (item: T) => string; // texto usado na confirmação de exclusão
   podeExcluir?: (item: T) => boolean;
   formInicial?: Form;
+  validar?: (form: Form, editando: boolean) => string | null; // regras que envolvem mais de um campo
   chaveLista?: string; // muda quando o filtro da listagem muda (recarrega)
   filtro?: ReactNode; // busca ou filtro exibido acima da tabela
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// Valida obrigatórios, e-mail e números antes de enviar; devolve a primeira mensagem de erro.
+function validarForm(campos: Campo[], form: Form, editando: boolean): string | null {
+  for (const c of campos) {
+    const texto = String(form[c.chave] ?? "").trim();
+    if ((c.obrigatorio || (c.obrigatorioAoCriar && !editando)) && !texto) return `Preencha o campo "${c.rotulo}".`;
+    if (!texto) continue;
+    if (c.tipo === "email" && !EMAIL.test(texto)) return `Informe um e-mail válido em "${c.rotulo}".`;
+    if (c.tipo === "number") {
+      const n = Number(texto.replace(",", "."));
+      if (!Number.isFinite(n)) return `"${c.rotulo}" precisa ser um número.`;
+      if (n < (c.min ?? 0)) return `"${c.rotulo}" não pode ser menor que ${c.min ?? 0}.`;
+      if (c.inteiro && !Number.isInteger(n)) return `"${c.rotulo}" precisa ser um número inteiro.`;
+    }
+  }
+  return null;
 }
 
 // Tela de cadastro reutilizada pelos recursos do administrador (listar, criar, editar, excluir com confirmação).
@@ -70,11 +93,10 @@ export default function CadastroAdmin<T extends { id: number }>(p: Props<T>) {
   async function salvar(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    for (const c of p.campos) {
-      if (c.obrigatorio && !String(form[c.chave] ?? "").trim()) {
-        setErroForm(`Preencha o campo "${c.rotulo}".`);
-        return;
-      }
+    const problema = validarForm(p.campos, form, editando != null) ?? p.validar?.(form, editando != null) ?? null;
+    if (problema) {
+      setErroForm(problema);
+      return;
     }
     setOcupado(true);
     setErroForm(null);
@@ -111,7 +133,7 @@ export default function CadastroAdmin<T extends { id: number }>(p: Props<T>) {
 
   return (
     <>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-gray-900">{p.titulo}</h1>
         <button onClick={novo} className="rounded bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">
           Novo {p.nomeItem}
@@ -122,7 +144,7 @@ export default function CadastroAdmin<T extends { id: number }>(p: Props<T>) {
       {p.filtro}
 
       {form && (
-        <form onSubmit={salvar} className="mb-6 space-y-3 rounded-lg border border-gray-200 bg-white p-4">
+        <form onSubmit={salvar} noValidate className="mb-6 space-y-3 rounded-lg border border-gray-200 bg-white p-4">
           <h2 className="font-semibold text-gray-900">{editando == null ? `Novo ${p.nomeItem}` : `Editar ${p.nomeItem} nº ${editando}`}</h2>
           {erroForm && (
             <p role="alert" className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
@@ -138,7 +160,7 @@ export default function CadastroAdmin<T extends { id: number }>(p: Props<T>) {
               return (
                 <label key={c.chave} className={`block text-sm ${c.tipo === "textarea" ? "sm:col-span-2" : ""}`}>
                   {c.rotulo}
-                  {c.obrigatorio && " *"}
+                  {(c.obrigatorio || (c.obrigatorioAoCriar && editando == null)) && " *"}
                   {c.tipo === "textarea" ? (
                     <textarea value={String(valor)} onChange={(e) => mudar(e.target.value)} rows={3} className={base} />
                   ) : c.tipo === "select" ? (
@@ -154,8 +176,9 @@ export default function CadastroAdmin<T extends { id: number }>(p: Props<T>) {
                     <input type="checkbox" checked={Boolean(valor)} onChange={(e) => mudar(e.target.checked)} className="ml-2" />
                   ) : (
                     <input
-                      type={c.tipo === "number" ? "number" : c.tipo === "password" ? "password" : "text"}
-                      step={c.tipo === "number" ? "any" : undefined}
+                      // números como texto: assim o que foi digitado errado chega à validação
+                      type={c.tipo === "password" ? "password" : c.tipo === "email" ? "email" : "text"}
+                      inputMode={c.tipo === "number" ? (c.inteiro ? "numeric" : "decimal") : undefined}
                       value={String(valor)}
                       onChange={(e) => mudar(e.target.value)}
                       autoComplete={c.tipo === "password" ? "new-password" : undefined}
