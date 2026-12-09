@@ -12,6 +12,13 @@ const FINALIDADES = [
   { valor: "ALUGUEL", rotulo: "Aluguel" },
 ];
 
+// aceita "1500", "1.500", "1.500,50" e "R$ 1.500"
+function normalizarPreco(texto: string): string {
+  const t = texto.replace(/R\$|\s/g, "");
+  if (t.includes(",")) return t.replace(/\./g, "").replace(",", ".");
+  return /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t;
+}
+
 // Painel lateral de filtros (empilhado em telas pequenas).
 export default function FiltrosVitrine({
   valor,
@@ -44,8 +51,8 @@ export default function FiltrosVitrine({
 
   function aplicar(e: FormEvent) {
     e.preventDefault();
-    const min = rascunho.precoMin.trim();
-    const max = rascunho.precoMax.trim();
+    const min = normalizarPreco(rascunho.precoMin);
+    const max = normalizarPreco(rascunho.precoMax);
 
     if ((min && (isNaN(Number(min)) || Number(min) < 0)) || (max && (isNaN(Number(max)) || Number(max) < 0))) {
       setErro("Informe valores numéricos válidos para o preço.");

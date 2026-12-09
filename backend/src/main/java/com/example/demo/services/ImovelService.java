@@ -64,7 +64,7 @@ public class ImovelService {
     }
 
     // vitrine: só disponíveis, com filtros, ordenação por preço e paginação.
-    // finalidade "ALUGUEL" usa precoAluguel; qualquer outra coisa usa precoVenda.
+    // finalidade VENDA ou ALUGUEL usa o preço correspondente; sem finalidade, considera os dois.
     public PaginaDTO<ImovelResumoDTO> vitrine(Integer bairroId, String finalidade,
                                               BigDecimal precoMin, BigDecimal precoMax,
                                               String ordem, int pagina, int tamanho) {
@@ -75,16 +75,25 @@ public class ImovelService {
         if (bairroId != null) {
             spec = spec.and(ImovelSpecs.doBairro(bairroId));
         }
-        if (aluguel || "VENDA".equalsIgnoreCase(finalidade) || precoMin != null || precoMax != null) {
+        boolean comFinalidade = aluguel || "VENDA".equalsIgnoreCase(finalidade);
+        if (comFinalidade) {
             spec = spec.and(ImovelSpecs.comPreco(campo, precoMin, precoMax));
+        } else if (precoMin != null || precoMax != null) {
+            spec = spec.and(ImovelSpecs.comAlgumPreco(precoMin, precoMax));
         }
 
         String ordenacao = ordem == null ? "" : ordem;
-        Sort sort = switch (ordenacao) {
-            case "preco_asc" -> Sort.by(Sort.Direction.ASC, campo);
-            case "preco_desc" -> Sort.by(Sort.Direction.DESC, campo);
-            default -> Sort.by(Sort.Direction.DESC, "id");
-        };
+        boolean porPreco = ordenacao.equals("preco_asc") || ordenacao.equals("preco_desc");
+        boolean crescente = ordenacao.equals("preco_asc");
+        Sort recentes = Sort.by(Sort.Direction.DESC, "id");
+        Sort sort = recentes;
+        if (porPreco && comFinalidade) {
+            // o id desempata preços iguais, para a paginação não repetir imóveis
+            sort = Sort.by(crescente ? Sort.Direction.ASC : Sort.Direction.DESC, campo).and(recentes);
+        } else if (porPreco) {
+            spec = spec.and(ImovelSpecs.ordenadoPorPreco(crescente));
+            sort = Sort.unsorted();
+        }
 
         int tam = Math.min(Math.max(tamanho, 1), 50);
         Pageable pageable = PageRequest.of(Math.max(pagina, 0), tam, sort);
